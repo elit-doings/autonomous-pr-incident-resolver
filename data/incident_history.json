@@ -1,0 +1,39 @@
+[
+    {
+        "incident_id": "884aa348-c404-4427-856e-d6f582917211",
+        "timestamp": "2026-12-05T01:11:03.579771+00:00",
+        "incident": "Database connection failed",
+        "analysis": {
+            "incident": "Database connection failed",
+            "system_status": "READY",
+            "recommendation": {
+                "recommended_action": "INVESTIGATE_SERVICE_FAILURE",
+                "human_approval_required": true,
+                "automatic_execution": false
+            },
+            "human_approval_required": true,
+            "automatic_execution": false,
+            "execution_mode": "SIMULATION_ONLY"
+        }
+    },
+    {
+        "incident_id": "024124b5-ca00-464f-97a5-dac688261d35",
+        "timestamp": "2026-12-05T05:40:57.150316+00:00",
+        "incident": "Payment response delayed",
+        "analysis": {
+            "test_incident": "Payment response delayed",
+            "status": "TEST_RECORD",
+            "execution_mode": "SIMULATION_ONLY"
+        }
+    },
+    {
+        "incident_id": "b646c9c0-f185-4aad-9a18-899135a5a206",
+        "timestamp": "2026-12-05T05:40:57.150379+00:00",
+        "incident": "Order processing service unavailable",
+        "analysis": {
+            "test_incident": "Order processing service unavailable",
+            "status": "TEST_RECORD",
+            "execution_mode": "SIMULATION_ONLY"
+        }
+    }
+]

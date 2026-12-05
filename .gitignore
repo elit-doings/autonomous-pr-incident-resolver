@@ -6,3 +6,6 @@ venv/
 .env.*
 !.env.example
 .ipynb_checkpoints/
+
+*.env
+*.pyc

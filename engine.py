@@ -1,0 +1,1277 @@
+import re
+from collections import Counter
+from datetime import datetime
+
+def analyze_all_incidents(records):
+
+    intelligence_results = []
+
+    for record in records:
+
+        incident = record["incident"]
+
+        severity = (
+            record.get("severity")
+            or record.get("inferred_severity")
+            or infer_incident_severity(incident)
+        )
+
+        classification = classify_incident(incident)
+        priority = calculate_incident_priority(severity)
+
+        root_cause = correlate_root_cause(
+            classification["category"]
+        )
+
+        recommendation = generate_intelligent_recommendation(
+            incident,
+            severity
+        )
+
+        intelligence_results.append({
+            "incident": incident,
+            "category": classification["category"],
+            "severity": severity,
+            "priority_score": priority["priority_score"],
+            "priority_level": priority["priority_level"],
+            "possible_root_causes": root_cause["possible_root_causes"],
+            "recommended_action": recommendation["recommended_action"],
+            "human_approval_required": True,
+            "automatic_execution": False,
+            "execution_mode": "SIMULATION_ONLY"
+        })
+
+    return intelligence_results
+
+
+def analyze_incident_trends(incidents):
+
+    category_counts = Counter()
+
+    for incident in incidents:
+
+        category = identify_incident_category(incident)
+
+        category_counts[category] += 1
+
+    trend_results = []
+
+    for category, count in category_counts.items():
+
+        if count >= 5:
+            trend = "HIGH_FREQUENCY"
+
+        elif count >= 3:
+            trend = "MODERATE_FREQUENCY"
+
+        elif count >= 2:
+            trend = "REPEATED_OCCURRENCE"
+
+        else:
+            trend = "SINGLE_OCCURRENCE"
+
+        trend_results.append({
+            "incident_category": category,
+            "occurrence_count": count,
+            "trend": trend
+        })
+
+    return trend_results
+
+
+def analyze_service_dependencies(hypotheses):
+
+    dependency_results = []
+
+    for item in hypotheses:
+
+        log = item["incident_log"].lower()
+
+        if "database" in log:
+            service = "DATABASE_SERVICE"
+
+        elif "payment" in log:
+            service = "PAYMENT_GATEWAY"
+
+        elif "order" in log:
+            service = "ORDER_PROCESSING_SERVICE"
+
+        elif "notification" in log:
+            service = "NOTIFICATION_SERVICE"
+
+        else:
+            continue
+
+        dependencies = STAGE35_SERVICE_DEPENDENCIES.get(
+            service, []
+        )
+
+        dependency_results.append({
+            "affected_service": service,
+            "possible_dependencies": dependencies,
+            "severity": item["severity"],
+            "dependency_status": "HYPOTHETICAL_MAPPING"
+        })
+
+    return dependency_results
+
+
+def assess_business_impact(category):
+
+    impact_rules = {
+        "DATABASE_FAILURE": {
+            "impact_score": 100,
+            "business_impact": "VERY HIGH",
+            "affected_operations": [
+                "Database access",
+                "Customer transactions",
+                "Application services"
+            ]
+        },
+
+        "PAYMENT_FAILURE": {
+            "impact_score": 90,
+            "business_impact": "VERY HIGH",
+            "affected_operations": [
+                "Customer payments",
+                "Financial transactions",
+                "Order confirmation"
+            ]
+        },
+
+        "ORDER_PROCESSING_FAILURE": {
+            "impact_score": 95,
+            "business_impact": "VERY HIGH",
+            "affected_operations": [
+                "Order creation",
+                "Order fulfilment",
+                "Customer purchases"
+            ]
+        },
+
+        "NOTIFICATION_FAILURE": {
+            "impact_score": 50,
+            "business_impact": "MEDIUM",
+            "affected_operations": [
+                "Email notifications",
+                "SMS notifications",
+                "Customer communication"
+            ]
+        },
+
+        "NETWORK_FAILURE": {
+            "impact_score": 85,
+            "business_impact": "HIGH",
+            "affected_operations": [
+                "Network communication",
+                "Application connectivity",
+                "External services"
+            ]
+        },
+
+        "UNKNOWN_INCIDENT": {
+            "impact_score": 30,
+            "business_impact": "UNKNOWN",
+            "affected_operations": [
+                "Requires further investigation"
+            ]
+        }
+    }
+
+    result = impact_rules.get(
+        category,
+        impact_rules["UNKNOWN_INCIDENT"]
+    )
+
+    return {
+        "category": category,
+        **result,
+        "assessment_method": "RULE_BASED_ESTIMATION"
+    }
+
+
+def assess_incident_urgency(severity, impact_score):
+
+    severity = severity.upper()
+
+    urgency_scores = {
+        "CRITICAL": 100,
+        "HIGH": 80,
+        "MEDIUM": 50,
+        "LOW": 25,
+        "UNKNOWN": 10
+    }
+
+    severity_score = urgency_scores.get(severity, 10)
+
+    urgency_score = round(
+        (severity_score * 0.6) +
+        (impact_score * 0.4),
+        2
+    )
+
+    if urgency_score >= 85:
+        urgency_level = "IMMEDIATE"
+
+    elif urgency_score >= 65:
+        urgency_level = "HIGH"
+
+    elif urgency_score >= 40:
+        urgency_level = "MODERATE"
+
+    else:
+        urgency_level = "LOW"
+
+    return {
+        "severity": severity,
+        "severity_score": severity_score,
+        "business_impact_score": impact_score,
+        "urgency_score": urgency_score,
+        "urgency_level": urgency_level,
+        "assessment_method": "RULE_BASED"
+    }
+
+
+def assess_recovery_risk(category):
+
+    risk_rules = {
+        "DATABASE_FAILURE": {
+            "risk_score": 95,
+            "risk_level": "VERY HIGH",
+            "potential_risks": [
+                "Potential data corruption",
+                "Database service interruption",
+                "Transaction inconsistency"
+            ]
+        },
+
+        "PAYMENT_FAILURE": {
+            "risk_score": 85,
+            "risk_level": "HIGH",
+            "potential_risks": [
+                "Duplicate transactions",
+                "Payment interruption",
+                "Financial reconciliation errors"
+            ]
+        },
+
+        "ORDER_PROCESSING_FAILURE": {
+            "risk_score": 80,
+            "risk_level": "HIGH",
+            "potential_risks": [
+                "Duplicate orders",
+                "Order data inconsistency",
+                "Processing interruption"
+            ]
+        },
+
+        "NOTIFICATION_FAILURE": {
+            "risk_score": 35,
+            "risk_level": "LOW",
+            "potential_risks": [
+                "Delayed customer notifications",
+                "Missed communication"
+            ]
+        },
+
+        "NETWORK_FAILURE": {
+            "risk_score": 75,
+            "risk_level": "HIGH",
+            "potential_risks": [
+                "Service connectivity interruption",
+                "Communication failure"
+            ]
+        },
+
+        "UNKNOWN_INCIDENT": {
+            "risk_score": 50,
+            "risk_level": "UNKNOWN",
+            "potential_risks": [
+                "Recovery risks require investigation"
+            ]
+        }
+    }
+
+    result = risk_rules.get(
+        category,
+        risk_rules["UNKNOWN_INCIDENT"]
+    )
+
+    return {
+        "category": category,
+        **result,
+        "assessment_method": "RULE_BASED_ESTIMATION",
+        "human_approval_required": True,
+        "automatic_execution": False
+    }
+
+
+def calculate_incident_priority(severity):
+
+    priority_scores = {
+        "CRITICAL": 100,
+        "HIGH": 75,
+        "MEDIUM": 50,
+        "LOW": 25,
+        "UNKNOWN": 10
+    }
+
+    severity = severity.upper()
+
+    score = priority_scores.get(severity, 10)
+
+    if score >= 100:
+        priority = "URGENT"
+
+    elif score >= 75:
+        priority = "HIGH"
+
+    elif score >= 50:
+        priority = "MEDIUM"
+
+    else:
+        priority = "LOW"
+
+    return {
+        "severity": severity,
+        "priority_score": score,
+        "priority_level": priority
+    }
+
+
+def calculate_root_cause_confidence(
+    hypotheses,
+    correlations,
+    dependency_results
+):
+
+    confidence_results = []
+
+    for item in hypotheses:
+
+        log = item["incident_log"].lower()
+
+        direct_evidence = 60
+
+        temporal_bonus = 0
+
+        for correlation in correlations:
+
+            if (
+                correlation["incident_1"] == item["incident_log"]
+                or correlation["incident_2"] == item["incident_log"]
+            ) and correlation["temporally_related"]:
+
+                temporal_bonus = 10
+                break
+
+        dependency_bonus = 0
+
+        for dependency in dependency_results:
+
+            service = dependency["affected_service"]
+
+            if service.lower().replace("_", " ") in log:
+
+                if dependency["possible_dependencies"]:
+                    dependency_bonus = 5
+
+                break
+
+        score = min(
+            direct_evidence + temporal_bonus + dependency_bonus,
+            75
+        )
+
+        confidence_results.append({
+            "incident": item["incident_log"],
+            "evidence_score": score,
+            "direct_evidence_points": direct_evidence,
+            "temporal_bonus": temporal_bonus,
+            "dependency_bonus": dependency_bonus,
+            "score_type": "HEURISTIC_NOT_PROBABILITY"
+        })
+
+    return confidence_results
+
+
+def calculate_stage37_analytics(records, bottlenecks, optimizations):
+
+    total = len(records)
+
+    approval_distribution = Counter(
+        item["approval_status"] for item in records
+    )
+
+    decision_distribution = Counter(
+        item["decision"] for item in records
+    )
+
+    pending = approval_distribution.get("PENDING", 0)
+
+    approved = approval_distribution.get("APPROVED", 0)
+
+    return {
+
+        "total_incidents": total,
+
+        "pending_approvals": pending,
+
+        "approved_incidents": approved,
+
+        "approval_completion_rate": (
+            round((approved / total) * 100, 2)
+            if total else 0
+        ),
+
+        "pending_approval_rate": (
+            round((pending / total) * 100, 2)
+            if total else 0
+        ),
+
+        "decision_distribution": dict(decision_distribution),
+
+        "approval_distribution": dict(approval_distribution),
+
+        "bottleneck_count": len(
+            bottlenecks["detected_bottlenecks"]
+        ),
+
+        "optimization_recommendations": len(optimizations),
+
+        "automatic_execution_count": sum(
+            1 for item in records
+            if item["execution_allowed"] is True
+        )
+
+    }
+
+
+def classify_incident(incident):
+
+    incident = incident.lower()
+
+    if any(word in incident for word in [
+        "database", "sql", "query", "db connection"
+    ]):
+        category = "DATABASE_FAILURE"
+
+    elif any(word in incident for word in [
+        "payment", "transaction", "billing"
+    ]):
+        category = "PAYMENT_FAILURE"
+
+    elif any(word in incident for word in [
+        "order", "checkout", "processing"
+    ]):
+        category = "ORDER_PROCESSING_FAILURE"
+
+    elif any(word in incident for word in [
+        "notification", "email", "sms"
+    ]):
+        category = "NOTIFICATION_FAILURE"
+
+    elif any(word in incident for word in [
+        "network", "connection timeout", "dns"
+    ]):
+        category = "NETWORK_FAILURE"
+
+    else:
+        category = "UNKNOWN_INCIDENT"
+
+    return {
+        "incident": incident,
+        "category": category,
+        "classification_method": "RULE_BASED"
+    }
+
+
+def correlate_incidents(hypotheses):
+
+    correlations = []
+
+    for i in range(len(hypotheses)):
+
+        for j in range(i + 1, len(hypotheses)):
+
+            first = hypotheses[i]
+            second = hypotheses[j]
+
+            time1 = datetime.strptime(
+                first["incident_log"][:19],
+                "%Y-%m-%d %H:%M:%S"
+            )
+
+            time2 = datetime.strptime(
+                second["incident_log"][:19],
+                "%Y-%m-%d %H:%M:%S"
+            )
+
+            time_difference = abs(
+                (time2 - time1).total_seconds()
+            )
+
+            correlations.append({
+                "incident_1": first["incident_log"],
+                "incident_2": second["incident_log"],
+                "time_difference_seconds": time_difference,
+                "temporally_related": time_difference <= 120,
+                "correlation_status": "TEMPORAL_PROXIMITY_ONLY"
+            })
+
+    return correlations
+
+
+def correlate_root_cause(category):
+
+    root_cause_map = {
+
+        "DATABASE_FAILURE": [
+            "Database connection failure",
+            "Database service unavailable",
+            "Database timeout"
+        ],
+
+        "PAYMENT_FAILURE": [
+            "Payment gateway failure",
+            "Transaction processing delay",
+            "Payment service unavailable"
+        ],
+
+        "ORDER_PROCESSING_FAILURE": [
+            "Order service failure",
+            "Checkout processing error",
+            "Order database communication failure"
+        ],
+
+        "NOTIFICATION_FAILURE": [
+            "Email delivery failure",
+            "SMS service unavailable",
+            "Notification service error"
+        ],
+
+        "NETWORK_FAILURE": [
+            "Network connectivity failure",
+            "DNS resolution failure",
+            "Connection timeout"
+        ],
+
+        "UNKNOWN_INCIDENT": [
+            "Root cause requires further investigation"
+        ]
+    }
+
+    possible_causes = root_cause_map.get(
+        category,
+        root_cause_map["UNKNOWN_INCIDENT"]
+    )
+
+    return {
+        "incident_category": category,
+        "possible_root_causes": possible_causes,
+        "investigation_required": True,
+        "correlation_method": "RULE_BASED"
+    }
+
+
+def create_approval_request(integrated_result):
+
+    approval_request = {
+
+        "incident": integrated_result["incident"],
+
+        "recommended_action": integrated_result["recommended_action"],
+
+        "final_decision": integrated_result["final_decision"],
+
+        "recovery_risk": integrated_result["recovery_risk"],
+
+        "approval_status": "PENDING",
+
+        "approved_by": None,
+
+        "execution_allowed": False,
+
+        "automatic_execution": False,
+
+        "execution_mode": "SIMULATION_ONLY"
+
+    }
+
+    return approval_request
+
+
+def detect_response_bottlenecks(performance_records):
+
+    bottlenecks = []
+
+    pending_count = 0
+    approved_count = 0
+    blocked_count = 0
+
+    for record in performance_records:
+
+        if record["approval_status"] == "PENDING":
+
+            pending_count += 1
+
+        elif record["approval_status"] == "APPROVED":
+
+            approved_count += 1
+
+        if record["execution_allowed"] is False:
+
+            blocked_count += 1
+
+    if pending_count > 0:
+
+        bottlenecks.append({
+
+            "bottleneck": "HUMAN_APPROVAL_WAITING",
+
+            "affected_incidents": pending_count,
+
+            "severity": "HIGH",
+
+            "recommendation": (
+                "Review pending approval requests "
+                "and establish a clear approval workflow."
+            )
+
+        })
+
+    if blocked_count > 0:
+
+        bottlenecks.append({
+
+            "bottleneck": "EXECUTION_NOT_AUTHORIZED",
+
+            "affected_incidents": blocked_count,
+
+            "severity": "INFORMATIONAL",
+
+            "recommendation": (
+                "Confirm investigation findings and "
+                "obtain appropriate authorization before recovery."
+            )
+
+        })
+
+    return {
+
+        "total_incidents": len(performance_records),
+
+        "pending_approvals": pending_count,
+
+        "approved_incidents": approved_count,
+
+        "execution_blocked": blocked_count,
+
+        "detected_bottlenecks": bottlenecks
+
+    }
+
+
+def detect_root_cause_hypotheses(evidence_records):
+
+    hypotheses = []
+
+    for evidence in evidence_records:
+
+        possible_causes = []
+
+        if evidence["database_signal"] and evidence["failure_signal"]:
+            possible_causes = [
+                "Database service may be unavailable",
+                "Database connection may have timed out",
+                "Network communication with database may have failed"
+            ]
+
+        elif evidence["payment_signal"] and evidence["failure_signal"]:
+            possible_causes = [
+                "Payment gateway may be experiencing delays",
+                "Payment service dependency may be slow",
+                "Network latency may be affecting transactions"
+            ]
+
+        elif evidence["order_signal"] and evidence["failure_signal"]:
+            possible_causes = [
+                "Order processing service may be unavailable",
+                "A downstream service dependency may have failed",
+                "Database or payment dependency may be affecting order processing"
+            ]
+
+        elif evidence["notification_signal"] and evidence["failure_signal"]:
+            possible_causes = [
+                "Notification service may have failed",
+                "Email or SMS provider may be unavailable",
+                "Messaging network may be experiencing problems"
+            ]
+
+        if possible_causes:
+
+            hypotheses.append({
+                "incident_log": evidence["log"],
+                "severity": evidence["severity"],
+                "possible_root_causes": possible_causes,
+                "status": "UNCONFIRMED_HYPOTHESES"
+            })
+
+    return hypotheses
+
+
+def extract_incident_evidence(logs):
+
+    evidence_records = []
+
+    for log in logs:
+
+        log_lower = log.lower()
+
+        severity_match = re.search(
+            r'\b(INFO|WARNING|ERROR|CRITICAL)\b',
+            log,
+            re.IGNORECASE
+        )
+
+        severity = (
+            severity_match.group(1).upper()
+            if severity_match else "UNKNOWN"
+        )
+
+        timestamp_match = re.search(
+            r'\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}',
+            log
+        )
+
+        timestamp = (
+            timestamp_match.group(0)
+            if timestamp_match else "UNKNOWN"
+        )
+
+        evidence = {
+
+            "log": log,
+
+            "timestamp": timestamp,
+
+            "severity": severity,
+
+            "database_signal": any(
+                word in log_lower
+                for word in ["database", "sql", "query"]
+            ),
+
+            "payment_signal": any(
+                word in log_lower
+                for word in ["payment", "transaction"]
+            ),
+
+            "order_signal": any(
+                word in log_lower
+                for word in ["order", "checkout"]
+            ),
+
+            "notification_signal": any(
+                word in log_lower
+                for word in ["notification", "email", "sms"]
+            ),
+
+            "failure_signal": any(
+                word in log_lower
+                for word in [
+                    "failed",
+                    "failure",
+                    "unavailable",
+                    "delayed",
+                    "timeout"
+                ]
+            )
+
+        }
+
+        evidence_records.append(evidence)
+
+    return evidence_records
+
+
+def forecast_incident_risks(trend_results):
+
+    risk_forecasts = []
+
+    for item in trend_results:
+
+        category = item["incident_category"]
+        count = item["occurrence_count"]
+
+        if count >= 5:
+            risk_score = 90
+            risk_level = "VERY_HIGH"
+
+        elif count >= 3:
+            risk_score = 75
+            risk_level = "HIGH"
+
+        elif count >= 2:
+            risk_score = 50
+            risk_level = "MODERATE"
+
+        else:
+            risk_score = 20
+            risk_level = "LOW"
+
+        risk_forecasts.append({
+
+            "incident_category": category,
+
+            "historical_occurrences": count,
+
+            "risk_score": risk_score,
+
+            "risk_level": risk_level,
+
+            "forecast_type": "RULE_BASED_ESTIMATE",
+
+            "human_investigation_required": True
+
+        })
+
+    return risk_forecasts
+
+
+def generate_intelligent_recommendation(incident, severity):
+
+    classification = classify_incident(incident)
+
+    category = classification["category"]
+
+    priority = calculate_incident_priority(severity)
+
+    root_cause = correlate_root_cause(category)
+
+    recommendations = {
+        "DATABASE_FAILURE": "INVESTIGATE_DATABASE_SERVICE",
+        "PAYMENT_FAILURE": "INVESTIGATE_PAYMENT_GATEWAY",
+        "ORDER_PROCESSING_FAILURE": "INVESTIGATE_ORDER_SERVICE",
+        "NOTIFICATION_FAILURE": "INVESTIGATE_NOTIFICATION_SERVICE",
+        "NETWORK_FAILURE": "INVESTIGATE_NETWORK_CONNECTIVITY",
+        "UNKNOWN_INCIDENT": "PERFORM_GENERAL_INVESTIGATION"
+    }
+
+    recommendation = recommendations[category]
+
+    if priority["priority_level"] == "URGENT":
+        response_priority = "IMMEDIATE_INVESTIGATION"
+
+    elif priority["priority_level"] == "HIGH":
+        response_priority = "HIGH_PRIORITY_INVESTIGATION"
+
+    else:
+        response_priority = "SCHEDULED_INVESTIGATION"
+
+    return {
+        "incident": incident,
+        "category": category,
+        "severity": severity.upper(),
+        "priority_score": priority["priority_score"],
+        "priority_level": priority["priority_level"],
+        "recommended_action": recommendation,
+        "response_priority": response_priority,
+        "possible_root_causes": root_cause["possible_root_causes"],
+        "human_approval_required": True,
+        "automatic_execution": False,
+        "execution_mode": "SIMULATION_ONLY"
+    }
+
+
+def generate_proactive_alerts(risk_forecasts):
+
+    alerts = []
+
+    priority_mapping = {
+        "VERY_HIGH": ("CRITICAL", "Immediate investigation recommended."),
+        "HIGH": ("HIGH", "Investigate recurring incident patterns."),
+        "MODERATE": ("MEDIUM", "Monitor this incident category closely."),
+        "LOW": ("LOW", "Continue routine monitoring."),
+        "UNKNOWN": ("LOW", "Further investigation is required.")
+    }
+
+    for forecast in risk_forecasts:
+
+        risk_level = forecast.get("risk_level", "UNKNOWN").upper()
+
+        priority, message = priority_mapping.get(
+            risk_level,
+            ("LOW", "Further investigation is required.")
+        )
+
+        alerts.append({
+            "incident_category": forecast["incident_category"],
+            "risk_score": forecast["risk_score"],
+            "alert_priority": priority,
+            "alert_message": message,
+            "human_approval_required": True,
+            "automatic_execution": False
+        })
+
+    return alerts
+
+
+def generate_proactive_recommendations(alerts):
+
+    recommendations = {
+
+        "DATABASE_FAILURE":
+            "Inspect database connections, query errors, and database availability.",
+
+        "PAYMENT_FAILURE":
+            "Inspect payment gateway response times and transaction failures.",
+
+        "ORDER_PROCESSING_FAILURE":
+            "Inspect order processing logs and service dependencies.",
+
+        "NOTIFICATION_FAILURE":
+            "Inspect email, SMS, and notification provider delivery logs.",
+
+        "NETWORK_FAILURE":
+            "Inspect network connectivity, DNS resolution, and timeout errors."
+
+    }
+
+    results = []
+
+    for alert in alerts:
+
+        category = alert["incident_category"]
+
+        action = recommendations.get(
+            category,
+            "Perform general incident investigation."
+        )
+
+        results.append({
+
+            "incident_category": category,
+
+            "alert_priority": alert["alert_priority"],
+
+            "recommended_investigation": action,
+
+            "human_approval_required": True,
+
+            "automatic_execution": False,
+
+            "execution_mode": "SIMULATION_ONLY"
+
+        })
+
+    return results
+
+
+def get_historical_recommendation(new_incident):
+
+    new_category_result = classify_incident(new_incident)
+
+    new_category = new_category_result["category"]
+
+    matching_incidents = [
+        item for item in enriched_historical_incidents
+        if item["category"]["category"] == new_category
+    ]
+
+    if matching_incidents:
+
+        best_match = matching_incidents[0]
+
+        return {
+            "new_incident": new_incident,
+            "matched_category": new_category,
+            "historical_match": best_match["incident"],
+            "recommended_action": best_match["recommended_action"],
+            "match_status": "HISTORICAL_CATEGORY_MATCH",
+            "human_approval_required": True,
+            "automatic_execution": False
+        }
+
+    return {
+        "new_incident": new_incident,
+        "matched_category": new_category,
+        "historical_match": None,
+        "recommended_action": "PERFORM_GENERAL_INVESTIGATION",
+        "match_status": "NO_HISTORICAL_CATEGORY_MATCH",
+        "human_approval_required": True,
+        "automatic_execution": False
+    }
+
+
+def identify_incident_category(log):
+
+    log = log.lower()
+
+    if "database" in log or "sql" in log:
+        return "DATABASE_FAILURE"
+
+    elif "payment" in log or "transaction" in log:
+        return "PAYMENT_FAILURE"
+
+    elif "order" in log or "checkout" in log:
+        return "ORDER_PROCESSING_FAILURE"
+
+    elif "notification" in log or "email" in log or "sms" in log:
+        return "NOTIFICATION_FAILURE"
+
+    return "UNKNOWN_INCIDENT"
+
+
+def infer_incident_severity(incident):
+
+    incident = incident.lower()
+
+    if any(word in incident for word in [
+        "unavailable", "critical", "service down"
+    ]):
+        return "CRITICAL"
+
+    elif any(word in incident for word in [
+        "database", "connection failed", "database timeout"
+    ]):
+        return "HIGH"
+
+    elif any(word in incident for word in [
+        "payment", "delayed", "notification"
+    ]):
+        return "MEDIUM"
+
+    else:
+        return "UNKNOWN"
+
+
+def integrate_recovery_recommendation(incident, severity):
+
+    # Get Stage 31 recovery recommendation
+    recommendation = generate_intelligent_recommendation(
+        incident,
+        severity
+    )
+
+    # Get Stage 32 decision
+    decision = make_incident_decision(
+        incident,
+        severity
+    )
+
+    return {
+
+        "incident": incident,
+
+        "category": recommendation["category"],
+
+        "severity": severity.upper(),
+
+        "recommended_action": recommendation["recommended_action"],
+
+        "decision_score": decision["decision_score"],
+
+        "final_decision": decision["final_decision"],
+
+        "recovery_risk": decision["recovery_risk"],
+
+        "human_approval_required": True,
+
+        "automatic_execution": False,
+
+        "execution_mode": "SIMULATION_ONLY"
+
+    }
+
+
+def make_incident_decision(incident, severity):
+
+    classification = classify_incident(incident)
+
+    category = classification["category"]
+
+    priority = calculate_incident_priority(severity)
+
+    business = assess_business_impact(category)
+
+    urgency = assess_incident_urgency(
+        severity,
+        business["impact_score"]
+    )
+
+    recovery_risk = assess_recovery_risk(category)
+
+    decision_score = round(
+        (
+            urgency["urgency_score"] * 0.50
+            + business["impact_score"] * 0.30
+            + priority["priority_score"] * 0.20
+        ),
+        2
+    )
+
+    if decision_score >= 85:
+        decision = "IMMEDIATE_INVESTIGATION"
+
+    elif decision_score >= 65:
+        decision = "HIGH_PRIORITY_INVESTIGATION"
+
+    elif decision_score >= 40:
+        decision = "SCHEDULED_INVESTIGATION"
+
+    else:
+        decision = "MONITOR_AND_INVESTIGATE"
+
+    return {
+        "incident": incident,
+        "category": category,
+        "severity": severity.upper(),
+        "decision_score": decision_score,
+        "business_impact": business["business_impact"],
+        "urgency_level": urgency["urgency_level"],
+        "recovery_risk": recovery_risk["risk_level"],
+        "final_decision": decision,
+        "human_approval_required": True,
+        "automatic_execution": False,
+        "execution_mode": "SIMULATION_ONLY"
+    }
+
+
+def measure_response_performance(incident_results):
+
+    performance_records = []
+
+    for incident in incident_results:
+
+        approval_status = incident.get(
+            "approval_status", "PENDING"
+        )
+
+        execution_allowed = incident.get(
+            "execution_allowed", False
+        )
+
+        performance_records.append({
+
+            "incident_category": incident["incident_category"],
+
+            "decision": incident["final_decision"],
+
+            "approval_status": approval_status,
+
+            "execution_allowed": execution_allowed,
+
+            "response_status": (
+                "AWAITING_HUMAN_APPROVAL"
+                if approval_status == "PENDING"
+                else "REVIEWED"
+            ),
+
+            "automatic_execution": False
+
+        })
+
+    return performance_records
+
+
+def optimize_incident_response(bottleneck_results):
+
+    optimization_recommendations = []
+
+    for bottleneck in bottleneck_results["detected_bottlenecks"]:
+
+        if bottleneck["bottleneck"] == "HUMAN_APPROVAL_WAITING":
+
+            recommendation = (
+                "Introduce an organized approval queue, "
+                "clear priority levels, and timely reviewer notifications."
+            )
+
+        elif bottleneck["bottleneck"] == "EXECUTION_NOT_AUTHORIZED":
+
+            recommendation = (
+                "Improve investigation documentation, "
+                "approval tracking, and authorization visibility."
+            )
+
+        else:
+
+            recommendation = (
+                "Review the incident response workflow "
+                "for possible efficiency improvements."
+            )
+
+        optimization_recommendations.append({
+
+            "identified_bottleneck": bottleneck["bottleneck"],
+
+            "affected_incidents": bottleneck["affected_incidents"],
+
+            "optimization_recommendation": recommendation,
+
+            "human_approval_required": True,
+
+            "automatic_execution": False
+
+        })
+
+    return optimization_recommendations
+
+
+def orchestrate_incident(incident, severity):
+
+    # 1. Incident classification
+    classification = classify_incident(incident)
+
+    category = classification["category"]
+
+    # 2. Priority assessment
+    priority = calculate_incident_priority(severity)
+
+    # 3. Business impact assessment
+    business = assess_business_impact(category)
+
+    # 4. Urgency assessment
+    urgency = assess_incident_urgency(
+        severity,
+        business["impact_score"]
+    )
+
+    # 5. Recovery risk assessment
+    recovery = assess_recovery_risk(category)
+
+    # 6. Final decision
+    decision = make_incident_decision(
+        incident,
+        severity
+    )
+
+    # 7. Orchestration result
+    return {
+
+        "incident": incident,
+
+        "category": category,
+
+        "severity": severity.upper(),
+
+        "priority_score": priority["priority_score"],
+
+        "business_impact": business["business_impact"],
+
+        "urgency_level": urgency["urgency_level"],
+
+        "recovery_risk": recovery["risk_level"],
+
+        "final_decision": decision["final_decision"],
+
+        "recommended_action": decision["final_decision"],
+
+        "human_approval_required": True,
+
+        "automatic_execution": False,
+
+        "execution_mode": "SIMULATION_ONLY"
+
+    }

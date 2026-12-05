@@ -9,6 +9,7 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 import psycopg
 from psycopg.types.json import Jsonb
+import engine
 
 DATA_DIR = Path(__file__).parent / "data"
 API_KEY = os.getenv("API_ACCESS_KEY")
@@ -76,13 +77,31 @@ def submit_incident(
 
     incident_id = str(uuid.uuid4())
 
-    analysis = {
-        "status": "RECEIVED_FOR_HUMAN_REVIEW",
-        "execution_mode": "SIMULATION_ONLY",
-        "human_approval_required": True,
-        "automatic_execution": False,
-        "automatic_production_changes": False
-    }
+    try:
+        severity = engine.infer_incident_severity(request.incident)
+
+        analysis = engine.orchestrate_incident(
+            request.incident,
+            severity
+        )
+
+        if not isinstance(analysis, dict):
+            raise ValueError("Invalid engine result.")
+
+        analysis.update({
+            "status": "ANALYZED_FOR_HUMAN_REVIEW",
+            "incident_id": incident_id,
+            "human_approval_required": True,
+            "automatic_execution": False,
+            "automatic_production_changes": False,
+            "execution_mode": "SIMULATION_ONLY"
+        })
+
+    except Exception:
+        raise HTTPException(
+            500,
+            "Incident intelligence analysis failed. No production action was performed."
+        )
 
     try:
         with psycopg.connect(

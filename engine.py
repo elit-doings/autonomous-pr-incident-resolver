@@ -2029,3 +2029,144 @@ def save_repair_proposal(proposed_code, incident):
         "execution_mode": "SIMULATION_ONLY"
     }
 
+
+
+# ==========================================
+# STAGE 47: HYBRID AUTONOMOUS EXECUTION ENGINE
+# ==========================================
+
+def evaluate_execution_policy(
+    severity,
+    risk_level,
+    repair_tests_passed,
+    proposed_action
+):
+
+    allowed_low_risk_actions = {
+        "retry_connection",
+        "clear_temporary_cache",
+        "restart_worker"
+    }
+
+    severity = str(severity).upper()
+    risk_level = str(risk_level).upper()
+
+    decision = {
+        "decision": "HUMAN_APPROVAL_REQUIRED",
+        "reason": "",
+        "automatic_execution": False,
+        "human_approval_required": True,
+        "execution_mode": "SIMULATION_ONLY"
+    }
+
+    if proposed_action not in allowed_low_risk_actions:
+        decision["decision"] = "BLOCKED"
+        decision["reason"] = "Action is not on the approved allowlist."
+        return decision
+
+    if severity in {"CRITICAL", "HIGH"}:
+        decision["reason"] = "High-risk incident requires human approval."
+        return decision
+
+    if risk_level != "LOW":
+        decision["reason"] = "Only low-risk actions are eligible."
+        return decision
+
+    if repair_tests_passed is not True:
+        decision["decision"] = "BLOCKED"
+        decision["reason"] = "Repair tests have not passed."
+        return decision
+
+    if severity not in {"LOW", "MEDIUM"}:
+        decision["decision"] = "BLOCKED"
+        decision["reason"] = "Incident severity is not approved."
+        return decision
+
+    decision["decision"] = "AUTO_ELIGIBLE"
+    decision["reason"] = (
+        "Approved low-risk action. Simulation only; "
+        "production execution remains disabled."
+    )
+
+    return decision
+
+
+
+# ==========================================
+# STAGE 48: DEPLOYMENT & RECOVERY VERIFICATION
+# ==========================================
+
+def verify_service_recovery(
+    health_status,
+    incident_resolved,
+    repair_tests_passed
+):
+
+    recovered = (
+        health_status == "healthy"
+        and incident_resolved is True
+        and repair_tests_passed is True
+    )
+
+    return {
+        "recovery_verified": recovered,
+        "health_status": health_status,
+        "incident_resolved": incident_resolved,
+        "repair_tests_passed": repair_tests_passed,
+        "deployment_status": (
+            "RECOVERY_VERIFIED"
+            if recovered else "RECOVERY_NOT_VERIFIED"
+        ),
+        "automatic_deployment": False,
+        "human_approval_required": True,
+        "execution_mode": "SIMULATION_ONLY"
+    }
+
+
+
+# ==========================================
+# STAGE 49: FINAL AUTONOMOUS REMEDIATION
+# ==========================================
+
+def run_autonomous_remediation(
+    incident,
+    severity,
+    risk_level,
+    proposed_action,
+    repair_tests_passed,
+    health_status
+):
+
+    execution = evaluate_execution_policy(
+        severity=severity,
+        risk_level=risk_level,
+        repair_tests_passed=repair_tests_passed,
+        proposed_action=proposed_action
+    )
+
+    recovery = verify_service_recovery(
+        health_status=health_status,
+        incident_resolved=(
+            health_status == "healthy"
+        ),
+        repair_tests_passed=repair_tests_passed
+    )
+
+    return {
+        "incident": incident,
+        "execution_decision": execution["decision"],
+        "execution_reason": execution["reason"],
+        "recovery_status": recovery["deployment_status"],
+        "recovery_verified": recovery["recovery_verified"],
+        "human_approval_required": True,
+        "automatic_production_execution": False,
+        "automatic_deployment": False,
+        "execution_mode": "SIMULATION_ONLY",
+        "overall_status": (
+            "SIMULATION_SUCCESS"
+            if execution["decision"] == "AUTO_ELIGIBLE"
+            and recovery["recovery_verified"]
+            else "HUMAN_REVIEW_REQUIRED"
+        )
+    }
+

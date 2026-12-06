@@ -186,7 +186,11 @@ if st.button("🔍 Analyze Incident", type="primary"):
                 recovery = result.get("recovery_steps") or result.get("recovery_guidance")
 
                 if recovery:
-                    st.write(recovery)
+                    if isinstance(recovery, list):
+                        for index, step in enumerate(recovery, 1):
+                            st.markdown(f"**Step {index}:** {step}")
+                    else:
+                        st.write(recovery)
                 else:
                     st.info("See the full analysis for recovery guidance.")
 

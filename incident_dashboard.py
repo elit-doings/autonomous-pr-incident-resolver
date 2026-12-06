@@ -147,7 +147,48 @@ if st.button("🔍 Analyze Incident", type="primary"):
 
                 st.subheader("Analysis Results")
 
-                st.json(result)
+
+                st.subheader("🔎 Incident Diagnosis")
+
+                col1, col2, col3 = st.columns(3)
+
+                severity = result.get("severity") or result.get("inferred_severity", "UNKNOWN")
+                priority = result.get("priority_score", 0)
+                category = result.get("incident_category") or result.get("category", "Not classified")
+
+                col1.metric("Severity", str(severity))
+                col2.metric("Priority Score", str(priority))
+                col3.metric("Category", str(category))
+
+                st.subheader("💡 Recommended Actions")
+                recommendations = result.get("recommended_action") or result.get("recommended_actions") or result.get("recommendations")
+
+                if recommendations:
+                    if isinstance(recommendations, list):
+                        for item in recommendations:
+                            st.write("•", item)
+                    else:
+                        st.write(recommendations)
+                else:
+                    st.info("No separate recommendations field was returned.")
+
+                st.subheader("🛠️ Recovery Guidance")
+                recovery = result.get("recovery_steps") or result.get("recovery_guidance")
+
+                if recovery:
+                    st.write(recovery)
+                else:
+                    st.info("See the full analysis for recovery guidance.")
+
+                st.subheader("🛡️ Safety Status")
+                st.write("Human approval required:", result.get("human_approval_required", True))
+                st.write("Execution mode:", result.get("execution_mode", "SIMULATION_ONLY"))
+
+                st.warning("No automatic production changes were performed.")
+
+                with st.expander("View Full AI Analysis"):
+                    st.json(result)
+
 
                 st.warning(
                     "Human approval required. "

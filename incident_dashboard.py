@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import streamlit as st
 import pandas as pd
+import requests
 
 st.set_page_config(
     page_title="Autonomous Incident Intelligence",
@@ -93,3 +94,71 @@ try:
 
 except Exception as error:
     st.error(f"Dashboard error: {error}")
+
+
+# ==========================================
+# PUBLIC INCIDENT TESTING
+# ==========================================
+
+st.divider()
+st.header("🧪 Test the AI Incident Resolver")
+st.write("Submit a sample production incident for intelligent analysis.")
+
+st.info(
+    "Demo notice: Test submissions are stored for project monitoring. "
+    "Do not submit real customer data, passwords, API keys, or confidential information."
+)
+
+
+incident_text = st.text_area(
+    "Describe the production incident",
+    placeholder="Example: CRITICAL database connection failure. Customers cannot place orders.",
+    max_chars=1000
+)
+
+if st.button("🔍 Analyze Incident", type="primary"):
+
+    if len(incident_text.strip()) < 5:
+        st.error("Please enter at least 5 characters.")
+
+    else:
+        try:
+            api_url = st.secrets["API_BASE_URL"].rstrip("/")
+            api_key = st.secrets["API_ACCESS_KEY"]
+
+            with st.spinner("Analyzing incident..."):
+                response = requests.post(
+                    f"{api_url}/incidents/analyze",
+                    json={"incident": incident_text.strip()},
+                    headers={"x-api-key": api_key},
+                    timeout=60
+                )
+
+            if response.status_code == 200:
+                result = response.json()
+
+                st.success("Incident analysis completed!")
+
+                st.subheader("Analysis Results")
+
+                st.json(result)
+
+                st.warning(
+                    "Human approval required. "
+                    "No automatic production changes were performed."
+                )
+
+            else:
+                st.error(
+                    f"Analysis failed ({response.status_code}): "
+                    f"{response.text[:500]}"
+                )
+
+        except KeyError:
+            st.error("Dashboard API secrets are not fully configured.")
+
+        except requests.RequestException as error:
+            st.error(f"Could not connect to the incident API: {error}")
+
+        except Exception as error:
+            st.error(f"Unexpected error: {error}")

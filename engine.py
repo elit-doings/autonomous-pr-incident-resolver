@@ -2170,3 +2170,396 @@ def run_autonomous_remediation(
         )
     }
 
+
+
+def execute_sandbox_action(
+    action,
+    severity,
+    risk_level,
+    tests_passed
+):
+    """
+    Execute a restricted simulation action
+    inside an isolated temporary workspace.
+    Never modifies production services.
+    """
+
+    import tempfile
+    import json
+    from pathlib import Path
+    from datetime import datetime, timezone
+
+    allowed_actions = {
+        "retry_connection",
+        "clear_temporary_cache",
+        "restart_worker"
+    }
+
+    result = {
+        "action": action,
+        "execution_status": "BLOCKED",
+        "execution_mode": "SANDBOX_ONLY",
+        "production_execution": False,
+        "human_approval_required": True,
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    }
+
+    if action not in allowed_actions:
+        result["reason"] = "Action not allowlisted."
+        return result
+
+    if str(severity).upper() not in {"LOW", "MEDIUM"}:
+        result["reason"] = "Severity requires human review."
+        return result
+
+    if str(risk_level).upper() != "LOW":
+        result["reason"] = "Only LOW risk actions are permitted."
+        return result
+
+    if tests_passed is not True:
+        result["reason"] = "Tests have not passed."
+        return result
+
+    try:
+        with tempfile.TemporaryDirectory(
+            prefix="incident_sandbox_"
+        ) as temporary_directory:
+
+            sandbox = Path(temporary_directory)
+
+            state_file = sandbox / "sandbox_state.json"
+
+            state = {
+                "worker_status": "RUNNING",
+                "cache_status": "PRESENT",
+                "connection_attempts": 0
+            }
+
+            if action == "retry_connection":
+                state["connection_attempts"] += 1
+
+            elif action == "clear_temporary_cache":
+                state["cache_status"] = "CLEARED"
+
+            elif action == "restart_worker":
+                state["worker_status"] = "RESTARTED"
+
+            state_file.write_text(
+                json.dumps(state, indent=4),
+                encoding="utf-8"
+            )
+
+            result["sandbox_state"] = state
+            result["execution_status"] = "SANDBOX_SUCCESS"
+            result["reason"] = (
+                "Action successfully simulated inside "
+                "an isolated temporary workspace."
+            )
+
+    except Exception as error:
+        result["execution_status"] = "SANDBOX_FAILED"
+        result["reason"] = str(error)
+
+    return result
+
+
+
+def record_execution_audit(execution_result, incident):
+    """Save a safe audit record for sandbox execution."""
+
+    import json
+    from pathlib import Path
+    from datetime import datetime, timezone
+
+    audit_directory = Path("execution_audit")
+    audit_directory.mkdir(exist_ok=True)
+
+    record = {
+        "incident": str(incident),
+        "action": execution_result.get("action"),
+        "execution_status": execution_result.get("execution_status"),
+        "execution_mode": execution_result.get("execution_mode"),
+        "production_execution": False,
+        "human_approval_required": True,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "reason": execution_result.get("reason")
+    }
+
+    audit_file = audit_directory / "execution_history.json"
+
+    history = []
+
+    if audit_file.exists():
+        history = json.loads(audit_file.read_text(encoding="utf-8"))
+
+    history.append(record)
+
+    audit_file.write_text(
+        json.dumps(history, indent=4),
+        encoding="utf-8"
+    )
+
+    return {
+        "audit_status": "RECORDED",
+        "audit_file": str(audit_file),
+        "records_count": len(history),
+        "production_execution": False
+    }
+
+
+
+def verify_execution_approval(approval_request):
+    """Verify explicit human approval without enabling production access."""
+
+    status = str(
+        approval_request.get("approval_status", "PENDING")
+    ).upper()
+
+    approved_by = approval_request.get("approved_by")
+
+    result = {
+        "approval_verified": False,
+        "execution_allowed": False,
+        "production_execution": False,
+        "execution_mode": "SANDBOX_ONLY",
+        "human_approval_required": True
+    }
+
+    if status != "APPROVED":
+        result["reason"] = "Human approval is missing or rejected."
+        return result
+
+    if not isinstance(approved_by, str) or not approved_by.strip():
+        result["reason"] = "Approver identity is missing."
+        return result
+
+    result["approval_verified"] = True
+    result["execution_allowed"] = True
+    result["reason"] = (
+        "Approval verified. Sandbox execution only; "
+        "production execution remains disabled."
+    )
+
+    return result
+
+
+
+def execute_approved_sandbox_action(
+    action,
+    severity,
+    risk_level,
+    tests_passed,
+    approval_request,
+    incident
+):
+    """Require verified human approval before sandbox execution."""
+
+    approval = verify_execution_approval(approval_request)
+
+    if not approval["approval_verified"]:
+        result = {
+            "action": action,
+            "execution_status": "BLOCKED",
+            "execution_mode": "SANDBOX_ONLY",
+            "production_execution": False,
+            "reason": approval["reason"]
+        }
+    else:
+        result = execute_sandbox_action(
+            action=action,
+            severity=severity,
+            risk_level=risk_level,
+            tests_passed=tests_passed
+        )
+
+    audit = record_execution_audit(result, incident)
+
+    result["approval_verified"] = approval["approval_verified"]
+    result["audit_status"] = audit["audit_status"]
+
+    return result
+
+
+
+def create_signed_approval(incident_id, action, approved_by, expires_in=300):
+    """Create a tamper-evident approval for sandbox testing."""
+
+    import os
+    import json
+    import hmac
+    import hashlib
+    import secrets
+    import time
+
+    secret = os.environ.get("APPROVAL_SIGNING_SECRET")
+
+    if not secret:
+        raise RuntimeError("Approval signing secret is missing.")
+
+    if not isinstance(approved_by, str) or not approved_by.strip():
+        raise ValueError("Approver identity is required.")
+
+    payload = {
+        "incident_id": str(incident_id),
+        "action": str(action),
+        "approval_status": "APPROVED",
+        "approved_by": approved_by.strip(),
+        "issued_at": int(time.time()),
+        "expires_at": int(time.time()) + int(expires_in),
+        "nonce": secrets.token_hex(16)
+    }
+
+    message = json.dumps(
+        payload,
+        sort_keys=True,
+        separators=(",", ":")
+    ).encode()
+
+    signature = hmac.new(
+        secret.encode(),
+        message,
+        hashlib.sha256
+    ).hexdigest()
+
+    return {
+        "payload": payload,
+        "signature": signature
+    }
+
+
+def verify_signed_approval(approval, incident_id, action):
+    """Verify signature, expiry and action/incident binding."""
+
+    import os
+    import json
+    import hmac
+    import hashlib
+    import time
+
+    secret = os.environ.get("APPROVAL_SIGNING_SECRET")
+
+    result = {
+        "approval_verified": False,
+        "execution_allowed": False,
+        "production_execution": False,
+        "execution_mode": "SANDBOX_ONLY"
+    }
+
+    if not secret or not isinstance(approval, dict):
+        result["reason"] = "Missing signing secret or approval."
+        return result
+
+    payload = approval.get("payload")
+    signature = approval.get("signature")
+
+    if not isinstance(payload, dict) or not isinstance(signature, str):
+        result["reason"] = "Invalid approval structure."
+        return result
+
+    message = json.dumps(
+        payload,
+        sort_keys=True,
+        separators=(",", ":")
+    ).encode()
+
+    expected = hmac.new(
+        secret.encode(),
+        message,
+        hashlib.sha256
+    ).hexdigest()
+
+    if not hmac.compare_digest(signature, expected):
+        result["reason"] = "Approval signature is invalid."
+        return result
+
+    if payload.get("approval_status") != "APPROVED":
+        result["reason"] = "Approval is not approved."
+        return result
+
+    if payload.get("incident_id") != str(incident_id):
+        result["reason"] = "Approval belongs to another incident."
+        return result
+
+    if payload.get("action") != str(action):
+        result["reason"] = "Approval does not authorize this action."
+        return result
+
+    if not payload.get("approved_by"):
+        result["reason"] = "Approver identity is missing."
+        return result
+
+    if not isinstance(payload.get("expires_at"), int):
+        result["reason"] = "Invalid approval expiry."
+        return result
+
+    if payload["expires_at"] <= int(time.time()):
+        result["reason"] = "Approval has expired."
+        return result
+
+    result["approval_verified"] = True
+    result["execution_allowed"] = True
+    result["reason"] = "Signed approval verified for sandbox execution."
+
+    return result
+
+
+
+def execute_signed_approved_action(
+    incident_id,
+    incident,
+    action,
+    severity,
+    risk_level,
+    tests_passed,
+    signed_approval
+):
+    """Execute only after signed approval and policy verification."""
+
+    approval = verify_signed_approval(
+        signed_approval,
+        incident_id,
+        action
+    )
+
+    if not approval["approval_verified"]:
+        result = {
+            "action": action,
+            "execution_status": "BLOCKED",
+            "execution_mode": "SANDBOX_ONLY",
+            "production_execution": False,
+            "reason": approval["reason"]
+        }
+
+    else:
+        policy = evaluate_execution_policy(
+            severity=severity,
+            risk_level=risk_level,
+            repair_tests_passed=tests_passed,
+            proposed_action=action
+        )
+
+        if policy["decision"] != "AUTO_ELIGIBLE":
+            result = {
+                "action": action,
+                "execution_status": "BLOCKED",
+                "execution_mode": "SANDBOX_ONLY",
+                "production_execution": False,
+                "reason": policy["reason"]
+            }
+
+        else:
+            result = execute_sandbox_action(
+                action=action,
+                severity=severity,
+                risk_level=risk_level,
+                tests_passed=tests_passed
+            )
+
+    audit = record_execution_audit(result, incident)
+
+    result["approval_verified"] = approval["approval_verified"]
+    result["audit_status"] = audit["audit_status"]
+    result["production_execution"] = False
+
+    return result
+

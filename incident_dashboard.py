@@ -26,11 +26,17 @@ if not DATA_FILE.exists():
     st.stop()
 
 try:
-    with open(DATA_FILE, "r", encoding="utf-8") as file:
-        incidents = json.load(file)
+    api_url = st.secrets["API_BASE_URL"].rstrip("/")
+    api_key = st.secrets["API_ACCESS_KEY"]
 
-    if isinstance(incidents, dict):
-        incidents = incidents.get("incidents", [])
+    response = requests.get(
+        f"{api_url}/incidents/history",
+        headers={"x-api-key": api_key},
+        timeout=60
+    )
+    response.raise_for_status()
+
+    incidents = response.json().get("incidents", [])
 
     if not isinstance(incidents, list):
         st.error("Unexpected incident history format.")

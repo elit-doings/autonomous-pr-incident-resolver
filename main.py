@@ -65,6 +65,47 @@ def dashboard_data(x_api_key: str = Header(default=None)):
         }
     }
 
+
+
+@app.get("/incidents/history")
+def get_incident_history(
+    x_api_key: str = Header(default=None)
+):
+    authenticate(x_api_key)
+
+    if not DATABASE_URL:
+        raise HTTPException(503, "Database is not configured.")
+
+    try:
+        with psycopg.connect(
+            DATABASE_URL,
+            connect_timeout=15,
+            sslmode="require"
+        ) as conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT incident_id, incident, analysis, created_at
+                    FROM incident_records
+                    ORDER BY created_at DESC
+                    LIMIT 100
+                """)
+                rows = cur.fetchall()
+
+        records = [
+            {
+                "incident_id": str(row[0]),
+                "incident": row[1],
+                "analysis": row[2],
+                "timestamp": row[3].isoformat() if row[3] else None
+            }
+            for row in rows
+        ]
+
+        return {"total": len(records), "incidents": records}
+
+    except Exception:
+        raise HTTPException(503, "Could not retrieve incident history.")
+
 @app.post("/incidents/analyze")
 def submit_incident(
     request: IncidentRequest,

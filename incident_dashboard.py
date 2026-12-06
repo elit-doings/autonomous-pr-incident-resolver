@@ -161,7 +161,7 @@ if st.button("🔍 Analyze Incident", type="primary"):
                 col3.metric("Category", str(category))
 
                 st.subheader("💡 Recommended Actions")
-                recommendations = result.get("recommended_action") or result.get("recommended_actions") or result.get("recommendations")
+                recommendations = result.get("recommended_action_text") or result.get("recommended_action") or result.get("recommended_actions") or result.get("recommendations")
 
                 if recommendations:
                     if isinstance(recommendations, list):
@@ -171,6 +171,16 @@ if st.button("🔍 Analyze Incident", type="primary"):
                         st.write(recommendations)
                 else:
                     st.info("No separate recommendations field was returned.")
+
+                st.subheader("🧠 Possible Root Causes")
+
+                causes = result.get("possible_root_causes", [])
+
+                if causes:
+                    for cause in causes:
+                        st.write("•", cause)
+                else:
+                    st.info("No root causes returned.")
 
                 st.subheader("🛠️ Recovery Guidance")
                 recovery = result.get("recovery_steps") or result.get("recovery_guidance")

@@ -1223,7 +1223,6 @@ def orchestrate_incident(incident, severity):
 
     # 1. Incident classification
     classification = classify_incident(incident)
-
     category = classification["category"]
 
     # 2. Priority assessment
@@ -1247,31 +1246,78 @@ def orchestrate_incident(incident, severity):
         severity
     )
 
-    # 7. Orchestration result
+    # 7. Generate intelligent recommendation
+    recommendation = generate_intelligent_recommendation(
+        incident,
+        severity
+    )
+
+    # 8. Identify possible root causes
+    root_causes = correlate_root_cause(category)
+
+    # 9. Human-readable investigation guidance
+    guidance = {
+        "DATABASE_FAILURE": [
+            "Check database service availability and health.",
+            "Review database connection errors and service logs.",
+            "Verify database connectivity and configuration.",
+            "Investigate connection timeouts and connection pool usage."
+        ],
+        "PAYMENT_FAILURE": [
+            "Check payment gateway availability.",
+            "Review failed transaction logs.",
+            "Investigate payment service connectivity.",
+            "Verify transaction processing status."
+        ],
+        "ORDER_PROCESSING_FAILURE": [
+            "Inspect order service health.",
+            "Review checkout and order processing logs.",
+            "Investigate communication between order and database services."
+        ],
+        "NOTIFICATION_FAILURE": [
+            "Check email and SMS provider availability.",
+            "Review notification delivery logs.",
+            "Investigate failed notification requests."
+        ],
+        "NETWORK_FAILURE": [
+            "Check network connectivity.",
+            "Investigate DNS resolution errors.",
+            "Review connection timeout logs."
+        ],
+        "UNKNOWN_INCIDENT": [
+            "Collect relevant application logs.",
+            "Investigate the affected service.",
+            "Identify the underlying cause before attempting recovery."
+        ]
+    }
+
     return {
-
         "incident": incident,
-
         "category": category,
-
         "severity": severity.upper(),
-
         "priority_score": priority["priority_score"],
-
         "business_impact": business["business_impact"],
-
         "urgency_level": urgency["urgency_level"],
-
         "recovery_risk": recovery["risk_level"],
-
         "final_decision": decision["final_decision"],
 
+        # Original decision retained
         "recommended_action": decision["final_decision"],
 
+        # New recommendation intelligence
+        "recommended_action_code": recommendation["recommended_action"],
+        "recommended_action_text": (
+            "Investigate the " + category.replace("_", " ").lower()
+            + " and identify the underlying cause."
+        ),
+        "possible_root_causes": root_causes["possible_root_causes"],
+        "recovery_guidance": guidance.get(
+            category,
+            guidance["UNKNOWN_INCIDENT"]
+        ),
+
         "human_approval_required": True,
-
         "automatic_execution": False,
-
+        "automatic_production_changes": False,
         "execution_mode": "SIMULATION_ONLY"
-
     }

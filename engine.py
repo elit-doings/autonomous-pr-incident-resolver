@@ -1676,3 +1676,163 @@ def investigate_live_root_causes(records, window_seconds=900):
         "human_approval_required": True
     }
 
+
+
+# ==========================================
+# STAGE 44: AI-GENERATED CODE REPAIR
+# ==========================================
+
+def generate_repair(incident, target_file):
+    """
+    Generate a proposed code repair.
+    Never modifies project files automatically.
+    """
+
+    import os
+    import json
+    import requests
+    from pathlib import Path
+
+    allowed_files = {
+        "engine.py",
+        "main.py",
+        "incident_dashboard.py"
+    }
+
+    if target_file not in allowed_files:
+        raise ValueError("Target file is not approved.")
+
+    file_path = Path(target_file)
+
+    if not file_path.is_file():
+        raise FileNotFoundError("Target file does not exist.")
+
+    api_key = os.getenv("GROQ_API_KEY")
+
+    if not api_key:
+        raise RuntimeError("GROQ_API_KEY is not configured.")
+
+    source_code = file_path.read_text()[-8000:]
+
+    if len(source_code) > 8000:
+        raise ValueError("Target file exceeds repair size limit.")
+
+    prompt = f"""
+You are a senior Python software repair engineer.
+
+Analyze this production incident:
+{incident}
+
+Review this Python source code:
+{source_code}
+
+Propose a minimal, safe code repair.
+
+Return JSON only:
+{{
+  "problem": "identified problem",
+  "explanation": "why the repair is needed",
+  "proposed_code": "complete replacement code",
+  "tests_required": ["test descriptions"],
+  "risk_level": "LOW, MEDIUM, or HIGH"
+}}
+
+Do not claim the repair has been tested.
+Do not execute or apply any changes.
+"""
+
+    response = requests.post(
+        "https://api.groq.com/openai/v1/chat/completions",
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json"
+        },
+        json={
+            "model": "openai/gpt-oss-120b",
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "You generate cautious Python repair proposals."
+                },
+                {
+                    "role": "user",
+                    "content": prompt
+                }
+            ],
+            "temperature": 0.2,
+            "response_format": {"type": "json_object"}
+        },
+        timeout=90
+    )
+
+    response.raise_for_status()
+
+    result = response.json()
+    proposal = json.loads(
+        result["choices"][0]["message"]["content"]
+    )
+
+    return {
+        "incident": incident,
+        "target_file": target_file,
+        "proposal": proposal,
+        "repair_status": "PROPOSED_NOT_APPLIED",
+        "human_approval_required": True,
+        "automatic_execution": False,
+        "execution_mode": "SIMULATION_ONLY"
+    }
+
+
+
+# ==========================================
+# STAGE 45: AUTOMATED REPAIR TESTING
+# ==========================================
+
+def test_repair_proposal(proposed_code):
+
+    import ast
+
+    results = {
+        "syntax_valid": False,
+        "code_not_empty": bool(proposed_code.strip()),
+        "dangerous_operations": [],
+        "tests_passed": False,
+        "human_approval_required": True,
+        "automatic_execution": False,
+        "execution_mode": "SIMULATION_ONLY"
+    }
+
+    if not proposed_code.strip():
+        return results
+
+    try:
+        tree = ast.parse(proposed_code)
+        results["syntax_valid"] = True
+    except SyntaxError as error:
+        results["syntax_error"] = str(error)
+        return results
+
+    dangerous = {
+        "exec", "eval", "os.system",
+        "subprocess.run", "subprocess.Popen"
+    }
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            name = (
+                node.func.id
+                if isinstance(node.func, ast.Name)
+                else ast.unparse(node.func)
+            )
+
+            if name in dangerous:
+                results["dangerous_operations"].append(name)
+
+    results["tests_passed"] = (
+        results["syntax_valid"]
+        and results["code_not_empty"]
+        and not results["dangerous_operations"]
+    )
+
+    return results
+

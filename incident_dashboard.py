@@ -99,6 +99,8 @@ try:
 
 
     # ==========================================
+
+    # ==========================================
     # PREDICTIVE INCIDENT INTELLIGENCE
     # ==========================================
 
@@ -112,11 +114,8 @@ try:
     ]
 
     if incident_texts:
-
         trends = engine.analyze_incident_trends(incident_texts)
-
         forecasts = engine.forecast_incident_risks(trends)
-
         alerts = engine.generate_proactive_alerts(forecasts)
 
         st.caption(
@@ -127,48 +126,79 @@ try:
         st.subheader("📊 Historical Incident Patterns")
 
         if trends:
-            trend_df = pd.DataFrame(trends)
-            st.dataframe(trend_df, use_container_width=True)
+            st.dataframe(pd.DataFrame(trends), use_container_width=True)
         else:
             st.info("No incident patterns available.")
 
         st.subheader("⚠️ Incident Risk Forecasts")
 
         if forecasts:
-            forecast_df = pd.DataFrame(forecasts)
-            st.dataframe(forecast_df, use_container_width=True)
+            st.dataframe(pd.DataFrame(forecasts), use_container_width=True)
 
         st.subheader("🚨 Proactive Alerts")
 
         if alerts:
             for alert in alerts:
+                message = (
+                    f'{alert["incident_category"]}: '
+                    f'{alert["alert_message"]} '
+                    f'Risk score: {alert["risk_score"]}/100'
+                )
+
                 if alert["alert_priority"] == "CRITICAL":
-                    st.error(
-                        f'{alert["incident_category"]}: '
-                        f'{alert["alert_message"]} '
-                        f'Risk score: {alert["risk_score"]}/100'
-                    )
+                    st.error(message)
                 elif alert["alert_priority"] == "HIGH":
-                    st.warning(
-                        f'{alert["incident_category"]}: '
-                        f'{alert["alert_message"]} '
-                        f'Risk score: {alert["risk_score"]}/100'
-                    )
+                    st.warning(message)
                 else:
-                    st.info(
-                        f'{alert["incident_category"]}: '
-                        f'{alert["alert_message"]} '
-                        f'Risk score: {alert["risk_score"]}/100'
-                    )
+                    st.info(message)
 
         st.info(
             "Human investigation required. "
             "Automatic execution is disabled. SIMULATION_ONLY."
         )
-
     else:
         st.info("Not enough historical incident data for analysis.")
 
+    # ==========================================
+    # STAGE 42: INTELLIGENT INCIDENT CORRELATION
+    # ==========================================
+
+    st.divider()
+    st.header("🔗 Intelligent Incident Correlation")
+
+    correlations = engine.correlate_live_incidents(incidents)
+
+    st.caption(
+        "Possible relationships are investigation leads, "
+        "not confirmed root causes."
+    )
+
+    st.metric("Possible Incident Relationships", len(correlations))
+
+    if correlations:
+        correlation_df = pd.DataFrame(correlations)
+
+        display_columns = [
+            "category_1",
+            "category_2",
+            "time_difference_seconds",
+            "shared_services",
+            "shared_dependencies",
+            "correlation_status"
+        ]
+
+        st.dataframe(
+            correlation_df[display_columns],
+            use_container_width=True
+        )
+    else:
+        st.info("No qualifying incident relationships detected.")
+
+    st.warning(
+        "Human investigation required. "
+        "Automatic execution remains disabled."
+    )
+    st.success("Execution safety: SIMULATION_ONLY")
 
     st.success("Incident history loaded successfully.")
 

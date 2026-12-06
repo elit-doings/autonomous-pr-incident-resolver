@@ -1321,3 +1321,238 @@ def orchestrate_incident(incident, severity):
         "automatic_production_changes": False,
         "execution_mode": "SIMULATION_ONLY"
     }
+
+
+# ==========================================
+# STAGE 42: LIVE INCIDENT CORRELATION
+# ==========================================
+
+STAGE35_SERVICE_DEPENDENCIES = {
+    "DATABASE_SERVICE": [
+        "ORDER_PROCESSING_SERVICE",
+        "PAYMENT_GATEWAY"
+    ],
+    "PAYMENT_GATEWAY": [
+        "DATABASE_SERVICE",
+        "ORDER_PROCESSING_SERVICE"
+    ],
+    "ORDER_PROCESSING_SERVICE": [
+        "DATABASE_SERVICE",
+        "PAYMENT_GATEWAY",
+        "NOTIFICATION_SERVICE"
+    ],
+    "NOTIFICATION_SERVICE": [
+        "ORDER_PROCESSING_SERVICE"
+    ]
+}
+
+
+def correlate_live_incidents(records, window_seconds=300):
+
+    from datetime import datetime, timezone
+
+    results = []
+
+    service_keywords = {
+        "DATABASE_SERVICE": ["database", "sql", "db connection"],
+        "PAYMENT_GATEWAY": ["payment", "transaction"],
+        "ORDER_PROCESSING_SERVICE": ["order", "checkout"],
+        "NOTIFICATION_SERVICE": ["notification", "email", "sms"]
+    }
+
+    prepared = []
+
+    for record in records:
+
+        if not isinstance(record, dict):
+            continue
+
+        incident = record.get("incident", "")
+        timestamp = record.get("timestamp")
+
+        if not incident or not timestamp:
+            continue
+
+        try:
+            event_time = datetime.fromisoformat(
+                timestamp.replace("Z", "+00:00")
+            )
+
+            if event_time.tzinfo is None:
+                event_time = event_time.replace(
+                    tzinfo=timezone.utc
+                )
+
+        except (ValueError, TypeError):
+            continue
+
+        text = incident.lower()
+
+        services = [
+            service
+            for service, keywords in service_keywords.items()
+            if any(word in text for word in keywords)
+        ]
+
+        prepared.append({
+            "incident": incident,
+            "timestamp": event_time,
+            "category": identify_incident_category(incident),
+            "services": services
+        })
+
+    for i in range(len(prepared)):
+
+        for j in range(i + 1, len(prepared)):
+
+            first = prepared[i]
+            second = prepared[j]
+
+            time_difference = abs(
+                (first["timestamp"] - second["timestamp"]).total_seconds()
+            )
+
+            shared_services = list(
+                set(first["services"]) & set(second["services"])
+            )
+
+            shared_dependencies = []
+
+            for service in first["services"]:
+                dependencies = STAGE35_SERVICE_DEPENDENCIES.get(
+                    service, []
+                )
+
+                for dependency in dependencies:
+                    if dependency in second["services"]:
+                        shared_dependencies.append(dependency)
+
+            temporally_related = time_difference <= window_seconds
+
+            if temporally_related or shared_services or shared_dependencies:
+
+                results.append({
+                    "incident_1": first["incident"],
+                    "incident_2": second["incident"],
+                    "category_1": first["category"],
+                    "category_2": second["category"],
+                    "time_difference_seconds": time_difference,
+                    "shared_services": shared_services,
+                    "shared_dependencies": list(set(shared_dependencies)),
+                    "temporally_related": temporally_related,
+                    "correlation_status": "POSSIBLE_RELATIONSHIP",
+                    "investigation_required": True,
+                    "automatic_execution": False,
+                    "execution_mode": "SIMULATION_ONLY"
+                })
+
+    return results
+
+
+
+# STAGE 42: REFINED INCIDENT CORRELATION
+
+def correlate_live_incidents(records, window_seconds=900):
+
+    from datetime import datetime, timezone
+
+    service_keywords = {
+        "DATABASE_SERVICE": ["database", "sql", "db connection"],
+        "PAYMENT_GATEWAY": ["payment", "transaction"],
+        "ORDER_PROCESSING_SERVICE": ["order", "checkout"],
+        "NOTIFICATION_SERVICE": ["notification", "email", "sms"]
+    }
+
+    prepared = []
+
+    for record in records:
+
+        incident = record.get("incident", "")
+        timestamp = record.get("timestamp")
+
+        if not incident or not timestamp:
+            continue
+
+        try:
+            event_time = datetime.fromisoformat(
+                timestamp.replace("Z", "+00:00")
+            )
+
+            if event_time.tzinfo is None:
+                event_time = event_time.replace(
+                    tzinfo=timezone.utc
+                )
+        except (ValueError, TypeError):
+            continue
+
+        text = incident.lower()
+
+        services = [
+            service for service, keywords in service_keywords.items()
+            if any(word in text for word in keywords)
+        ]
+
+        prepared.append({
+            "incident": incident,
+            "timestamp": event_time,
+            "category": identify_incident_category(incident),
+            "services": services
+        })
+
+    correlations = []
+
+    for i in range(len(prepared)):
+        for j in range(i + 1, len(prepared)):
+
+            first = prepared[i]
+            second = prepared[j]
+
+            difference = abs(
+                (first["timestamp"] - second["timestamp"]).total_seconds()
+            )
+
+            if difference > window_seconds:
+                continue
+
+            shared = list(
+                set(first["services"]) & set(second["services"])
+            )
+
+            dependencies = []
+
+            for service in first["services"]:
+                dependencies.extend(
+                    dependency
+                    for dependency in STAGE35_SERVICE_DEPENDENCIES.get(service, [])
+                    if dependency in second["services"]
+                )
+
+            for service in second["services"]:
+                dependencies.extend(
+                    dependency
+                    for dependency in STAGE35_SERVICE_DEPENDENCIES.get(service, [])
+                    if dependency in first["services"]
+                )
+
+            same_category = first["category"] == second["category"]
+
+            if not (shared or dependencies or same_category):
+                continue
+
+            correlations.append({
+                "incident_1": first["incident"],
+                "incident_2": second["incident"],
+                "category_1": first["category"],
+                "category_2": second["category"],
+                "time_difference_seconds": difference,
+                "shared_services": shared,
+                "shared_dependencies": list(set(dependencies)),
+                "same_category": same_category,
+                "correlation_status": "POSSIBLE_RELATIONSHIP",
+                "investigation_required": True,
+                "automatic_execution": False,
+                "execution_mode": "SIMULATION_ONLY"
+            })
+
+    return correlations
+

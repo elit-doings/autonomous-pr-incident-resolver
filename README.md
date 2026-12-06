@@ -44,6 +44,10 @@ This project explores how intelligent systems can help engineering teams investi
 - Execution audit logging.
 - Production execution restrictions.
 
+## Architecture Diagram
+
+![System Architecture](assets/architecture.png)
+
 ## System Architecture
 
 ```mermaid

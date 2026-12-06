@@ -1556,3 +1556,123 @@ def correlate_live_incidents(records, window_seconds=900):
 
     return correlations
 
+
+
+# ==========================================
+# STAGE 43: AUTOMATED ROOT-CAUSE INVESTIGATION
+# ==========================================
+
+def investigate_live_root_causes(records, window_seconds=900):
+
+    correlations = correlate_live_incidents(
+        records,
+        window_seconds=window_seconds
+    )
+
+    evidence_records = []
+
+    for record in records:
+
+        if not isinstance(record, dict):
+            continue
+
+        log = record.get("incident", "")
+
+        if not log:
+            continue
+
+        text = log.lower()
+
+        category = identify_incident_category(log)
+
+        evidence_records.append({
+            "log": log,
+            "severity": record.get("severity", "UNKNOWN"),
+            "database_signal": any(
+                word in text for word in ["database", "sql", "db connection"]
+            ),
+            "payment_signal": any(
+                word in text for word in ["payment", "transaction"]
+            ),
+            "order_signal": any(
+                word in text for word in ["order", "checkout"]
+            ),
+            "notification_signal": any(
+                word in text for word in ["notification", "email", "sms"]
+            ),
+            "failure_signal": any(
+                word in text for word in [
+                    "fail", "unavailable", "timeout",
+                    "error", "critical", "delay"
+                ]
+            ),
+            "category": category
+        })
+
+    hypotheses = detect_root_cause_hypotheses(evidence_records)
+
+    investigation_results = []
+
+    for hypothesis in hypotheses:
+
+        incident = hypothesis["incident_log"]
+        category = identify_incident_category(incident)
+
+        related = [
+            item for item in correlations
+            if item["incident_1"] == incident
+            or item["incident_2"] == incident
+        ]
+
+        service = {
+            "DATABASE_FAILURE": "DATABASE_SERVICE",
+            "PAYMENT_FAILURE": "PAYMENT_GATEWAY",
+            "ORDER_PROCESSING_FAILURE": "ORDER_PROCESSING_SERVICE",
+            "NOTIFICATION_FAILURE": "NOTIFICATION_SERVICE"
+        }.get(category)
+
+        dependencies = (
+            STAGE35_SERVICE_DEPENDENCIES.get(service, [])
+            if service else []
+        )
+
+        direct_evidence = 60
+        temporal_bonus = 10 if related else 0
+        dependency_bonus = 5 if dependencies else 0
+
+        confidence = min(
+            direct_evidence + temporal_bonus + dependency_bonus,
+            75
+        )
+
+        root_cause_analysis = correlate_root_cause(category)
+
+        investigation_results.append({
+            "incident": incident,
+            "category": category,
+            "severity": hypothesis["severity"],
+            "possible_root_causes": hypothesis["possible_root_causes"],
+            "root_cause_candidates": root_cause_analysis["possible_root_causes"],
+            "supporting_evidence": {
+                "incident_signals": True,
+                "related_incidents": len(related),
+                "affected_service": service,
+                "possible_dependencies": dependencies
+            },
+            "confidence_score": confidence,
+            "confidence_type": "HEURISTIC_NOT_PROBABILITY",
+            "investigation_status": "UNCONFIRMED",
+            "human_approval_required": True,
+            "automatic_execution": False,
+            "execution_mode": "SIMULATION_ONLY"
+        })
+
+    return {
+        "investigation_count": len(investigation_results),
+        "investigations": investigation_results,
+        "correlation_count": len(correlations),
+        "execution_mode": "SIMULATION_ONLY",
+        "automatic_execution": False,
+        "human_approval_required": True
+    }
+

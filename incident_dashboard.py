@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import streamlit as st
 import pandas as pd
+import engine
 import requests
 
 st.set_page_config(
@@ -95,6 +96,79 @@ try:
         st.bar_chart(known.value_counts())
     else:
         st.info("Severity information is unavailable for these records.")
+
+
+    # ==========================================
+    # PREDICTIVE INCIDENT INTELLIGENCE
+    # ==========================================
+
+    st.divider()
+    st.header("🔮 Predictive Incident Intelligence")
+
+    incident_texts = [
+        item["incident"]
+        for item in incidents
+        if isinstance(item, dict) and item.get("incident")
+    ]
+
+    if incident_texts:
+
+        trends = engine.analyze_incident_trends(incident_texts)
+
+        forecasts = engine.forecast_incident_risks(trends)
+
+        alerts = engine.generate_proactive_alerts(forecasts)
+
+        st.caption(
+            "Rule-based risk estimates derived from historical incidents. "
+            "These are not guaranteed predictions."
+        )
+
+        st.subheader("📊 Historical Incident Patterns")
+
+        if trends:
+            trend_df = pd.DataFrame(trends)
+            st.dataframe(trend_df, use_container_width=True)
+        else:
+            st.info("No incident patterns available.")
+
+        st.subheader("⚠️ Incident Risk Forecasts")
+
+        if forecasts:
+            forecast_df = pd.DataFrame(forecasts)
+            st.dataframe(forecast_df, use_container_width=True)
+
+        st.subheader("🚨 Proactive Alerts")
+
+        if alerts:
+            for alert in alerts:
+                if alert["alert_priority"] == "CRITICAL":
+                    st.error(
+                        f'{alert["incident_category"]}: '
+                        f'{alert["alert_message"]} '
+                        f'Risk score: {alert["risk_score"]}/100'
+                    )
+                elif alert["alert_priority"] == "HIGH":
+                    st.warning(
+                        f'{alert["incident_category"]}: '
+                        f'{alert["alert_message"]} '
+                        f'Risk score: {alert["risk_score"]}/100'
+                    )
+                else:
+                    st.info(
+                        f'{alert["incident_category"]}: '
+                        f'{alert["alert_message"]} '
+                        f'Risk score: {alert["risk_score"]}/100'
+                    )
+
+        st.info(
+            "Human investigation required. "
+            "Automatic execution is disabled. SIMULATION_ONLY."
+        )
+
+    else:
+        st.info("Not enough historical incident data for analysis.")
+
 
     st.success("Incident history loaded successfully.")
 

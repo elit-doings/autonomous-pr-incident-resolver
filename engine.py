@@ -1759,13 +1759,13 @@ Do not execute or apply any changes.
                     "content": prompt
                 }
             ],
-            "temperature": 0.2,
             "response_format": {"type": "json_object"}
         },
         timeout=90
     )
 
-    response.raise_for_status()
+    if not response.ok:
+        raise RuntimeError(f"Groq API error {response.status_code}: {response.text[:1500]}")
 
     result = response.json()
     proposal = json.loads(
@@ -1835,4 +1835,197 @@ def test_repair_proposal(proposed_code):
     )
 
     return results
+
+
+
+# ==========================================
+# STAGE 46: AUTOMATED GITHUB PULL REQUESTS
+# ==========================================
+
+def create_repair_pull_request(
+    target_file,
+    proposed_code,
+    incident,
+    approved=False
+):
+    import os
+    import re
+    import base64
+    import requests
+    import ast
+
+    if approved is not True:
+        raise PermissionError(
+            "Human approval is required before creating a repair PR."
+        )
+
+    allowed_files = {
+        "engine.py",
+        "main.py",
+        "incident_dashboard.py"
+    }
+
+    if target_file not in allowed_files:
+        raise ValueError("Target file is not approved.")
+
+    if not isinstance(proposed_code, str) or not proposed_code.strip():
+        raise ValueError("Proposed code is empty.")
+
+    if len(proposed_code) > 50000:
+        raise ValueError("Proposed code exceeds size limit.")
+
+    ast.parse(proposed_code)
+
+    token = os.getenv("GITHUB_TOKEN")
+    if not token:
+        raise RuntimeError("GITHUB_TOKEN is not configured.")
+
+    owner = "elit-doings"
+    repo = "autonomous-pr-incident-resolver"
+
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28"
+    }
+
+    api = f"https://api.github.com/repos/{owner}/{repo}"
+
+    branch = "ai-repair/" + re.sub(
+        r"[^a-z0-9-]", "-",
+        incident.lower()
+    )[:35].strip("-")
+
+    # Get main branch
+    response = requests.get(
+        f"{api}/git/ref/heads/main",
+        headers=headers,
+        timeout=30
+    )
+    response.raise_for_status()
+
+    main_sha = response.json()["object"]["sha"]
+
+    # Create repair branch
+    response = requests.post(
+        f"{api}/git/refs",
+        headers=headers,
+        json={
+            "ref": f"refs/heads/{branch}",
+            "sha": main_sha
+        },
+        timeout=30
+    )
+    response.raise_for_status()
+
+    # Get existing file SHA
+    response = requests.get(
+        f"{api}/contents/{target_file}",
+        headers=headers,
+        params={"ref": branch},
+        timeout=30
+    )
+    response.raise_for_status()
+
+    file_sha = response.json()["sha"]
+
+    # Upload proposed replacement
+    encoded = base64.b64encode(
+        proposed_code.encode("utf-8")
+    ).decode("utf-8")
+
+    response = requests.put(
+        f"{api}/contents/{target_file}",
+        headers=headers,
+        json={
+            "message": f"Propose AI repair for {target_file}",
+            "content": encoded,
+            "sha": file_sha,
+            "branch": branch
+        },
+        timeout=30
+    )
+    response.raise_for_status()
+
+    # Create pull request
+    response = requests.post(
+        f"{api}/pulls",
+        headers=headers,
+        json={
+            "title": f"AI repair proposal: {incident[:70]}",
+            "head": branch,
+            "base": "main",
+            "body": (
+                "## Automated Repair Proposal\n\n"
+                f"Incident: {incident}\n\n"
+                "Python syntax validation passed. "
+                "Runtime tests and human code review are required.\n\n"
+                "Automatic merging is disabled.\n\n"
+                "Execution mode: SIMULATION_ONLY."
+            )
+        },
+        timeout=30
+    )
+    response.raise_for_status()
+
+    pull_request = response.json()
+
+    return {
+        "pull_request_number": pull_request["number"],
+        "pull_request_url": pull_request["html_url"],
+        "branch": branch,
+        "status": "OPEN",
+        "human_review_required": True,
+        "automatic_merge": False,
+        "execution_mode": "SIMULATION_ONLY"
+    }
+
+
+
+# ==========================================
+# STAGE 46B: SAFE REPAIR PROPOSAL STORAGE
+# ==========================================
+
+def save_repair_proposal(proposed_code, incident):
+
+    import ast
+    from pathlib import Path
+    import re
+    import json
+    from datetime import datetime, timezone
+
+    if not isinstance(proposed_code, str) or not proposed_code.strip():
+        raise ValueError("Repair proposal is empty.")
+
+    if len(proposed_code) > 50000:
+        raise ValueError("Repair proposal exceeds size limit.")
+
+    ast.parse(proposed_code)
+
+    folder = Path("repair_proposals")
+    folder.mkdir(exist_ok=True)
+
+    proposal_id = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S%f")
+
+    filename = folder / f"repair_{proposal_id}.json"
+
+    record = {
+        "proposal_id": proposal_id,
+        "incident": incident,
+        "proposed_code": proposed_code,
+        "status": "PENDING_HUMAN_REVIEW",
+        "human_approval_required": True,
+        "automatic_application": False,
+        "execution_mode": "SIMULATION_ONLY"
+    }
+
+    filename.write_text(json.dumps(record, indent=2))
+
+    return {
+        "proposal_id": proposal_id,
+        "proposal_file": str(filename),
+        "status": "PENDING_HUMAN_REVIEW",
+        "automatic_application": False,
+        "execution_mode": "SIMULATION_ONLY"
+    }
 

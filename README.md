@@ -157,6 +157,23 @@ streamlit run incident_dashboard.py
 
 See `FINAL_PROJECT_STATUS.md` and `PHASE2_SANDBOX_REPORT.md` for details.
 
+
+## Dashboard Screenshots
+
+### 1. Incident Dashboard Overview
+![Dashboard Overview](assets/dashboard-overview.jpg)
+
+### 2. Predictive Incident Intelligence
+![Dashboard Intelligence](assets/dashboard-intelligence.jpg)
+
+### 3. Live Incident Analysis
+![Incident Analysis](assets/incident-analysis.jpg)
+
+### 4. Detailed Incident Analysis and Safety Controls
+![Incident Analysis Details](assets/incident-analysis-details.jpg)
+
+---
+
 ## Future Improvements
 
 - Independently authenticated human approval.

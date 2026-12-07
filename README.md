@@ -196,3 +196,20 @@ GitHub: https://github.com/elit-doings
 **Production execution:** Disabled
 
 This project is an engineering exploration of safer AI-assisted incident investigation and remediation.
+
+
+## 🎬 Live Project Demonstration
+
+Watch the full project walkthrough:
+
+[▶️ Watch Autonomous PR & Production Incident Resolver](https://youtu.be/DFOWllRlVkE)
+
+The demonstration covers:
+- Incident submission and classification
+- AI-assisted incident analysis
+- Root-cause investigation
+- Risk assessment
+- Human approval and safety controls
+
+**Execution Mode:** SIMULATION_ONLY  
+**Production Execution:** DISABLED
